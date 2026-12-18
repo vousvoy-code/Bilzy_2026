@@ -4,7 +4,7 @@ import { reveal } from './motion.ts'
 import { Accent } from './SectionIntro.tsx'
 import { GREEN } from './theme.ts'
 
-// Bilzy section 07 — Settlement Flow overview: the host's three steps and the participant's four,
+// Bilzy section 07 — "How we split bills" (settlement flow overview): the host's three steps and the participant's four,
 // as two numbered lists side by side under a dark navy dome. (The screen-by-screen settlement
 // walkthrough further down the page is SettlementFlow.tsx.)
 //
@@ -124,12 +124,10 @@ export default function FlowOverview() {
       <header ref={headRef} className="text-center">
         <h2
           id="flow-overview-title"
-          className="font-montserrat text-5xl leading-[0.95] font-normal tracking-[-0.01em] sm:text-6xl lg:text-[5.3cqw] lg:leading-[0.97]"
+          className="font-montserrat text-[clamp(1.75rem,8.5cqw,3.5rem)] leading-[0.95] font-normal tracking-[-0.01em] whitespace-nowrap lg:text-[4.6cqw] lg:leading-[0.97]"
           style={reveal(headIn, 200)}
         >
-          Settlement
-          <br />
-          Flow
+          How we split bills
         </h2>
         <p
           className="font-kr mt-10 text-lg leading-[1.55] font-bold sm:text-xl lg:mt-[3.8cqw] lg:text-[max(15px,1.3cqw)]"
