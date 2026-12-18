@@ -1,11 +1,12 @@
-import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
+import type { CSSProperties } from 'react'
 
 // Bilzy opening hero, composed like an editorial poster: a large, faint copy of the Bilzy logo
 // across the upper right, a huge tilted glass planet bleeding off the left, the white wordmark cutting
 // across that backdrop and a short caption on the right. The lower area is left clear.
 //
 // Everything is fixed in place: no parallax, no float, no hover. The planet layer ignores the
-// pointer. The only motion after the entrance fade-up is inside the planet (see Idle motion).
+// pointer. The only motion after the entrance fade-up is light flowing inside the planet
+// (see Idle motion).
 //
 // Planet wrappers: position box (`translate`, vertical centring) → entrance (`transform`, fade-up)
 // → planet (`rotate`, the -16° tilt).
@@ -16,14 +17,18 @@ import { useEffect, useRef, type CSSProperties, type RefObject } from 'react'
 // solid: a filled ellipse over the sphere (so the planet occludes the backdrop logo) added to a
 // luminance mask made from the image itself (so the ring and glow stay and the black drops out).
 //
-// Idle motion (always on, layered inside the rotated planet wrapper, above the base image):
-//   currents  a copy of the image masked to the sphere's interior (feathered well inside the rim)
-//             runs through its own turbulence displacement (#planet-current): the noise field
-//             morphs and flows (feOffset drift), so the fluid inside visibly undulates while the
-//             glass outline and ring stay crisp. Its wrapper breathes in brightness (animate-planet-glow).
-//   sheen     a soft lavender highlight, screen-blended and clipped to the sphere, drifting across
-//             it (animate-planet-sheen).
-// The currents loop runs at ~30fps and pauses while the hero is off screen.
+// Idle motion: the planet image is drawn once and never filtered, copied, clipped or moved, so the
+// ring and the sphere outline always stay one aligned silhouette. Above it sits one flow group
+// (FLOW_MASK, screen-blended) holding three plain-gradient light passes that drift like liquid:
+//   swirl  violet/blue plasma clouds, slow full rotation + 0.97–1.05 scale breathing (24s)
+//   drift  blue/white currents, background-position drift + opacity wave (18s)
+//   glint  small white highlights, counter-rotation + opacity wave (28s)
+// The passes move; the mask does not. It is two feathered ellipses (the sphere's core above the ring
+// and the band below it), checked against the image to be 0 over the ring's front arc and outside
+// the rim, so nothing ever lights or shifts the ring.
+// A second group (WAVE_MASK) adds a calm ripple on the plasma folds: a soft sine-wave light line,
+// tiled sideways, sways back and forth (11s and 13s, opposite directions) over the fold crest above
+// the ring and the folds below it. It is a drawn line, not a copy of the image, so it can't ghost.
 // All idle motion is skipped for reduced motion.
 
 // Sphere in bilzy_h.png: centre ≈ (49%, 47.5%), radii ≈ 34% of the width and 28% of the height.
@@ -35,77 +40,62 @@ const PLANET_MASK: CSSProperties = {
   maskComposite: 'add',
 }
 
-// Interior of the sphere only: same centre, smaller radii, long feather so the rim is never moved.
-const CURRENTS_MASK: CSSProperties = {
-  maskImage: 'radial-gradient(31% 25.5% at 49% 47.5%, #000 55%, transparent 100%)',
+// Where the flow may show, in the image's coordinates: the core above the ring's front arc, plus the
+// strip of sphere below it. Both feather to 0 before the ring band and the rim.
+const FLOW_MASK: CSSProperties = {
+  maskImage:
+    'radial-gradient(29% 15.5% at 49% 40%, #000 45%, transparent 100%), ' +
+    'radial-gradient(15.5% 4.5% at 50% 68.5%, #000 30%, transparent 100%)',
 }
 
-// Sheen highlight, clipped to the sphere (the sheen element itself drifts inside this clip).
-const SHEEN_CLIP: CSSProperties = {
-  maskImage: 'radial-gradient(33% 27% at 49% 47.5%, #000 80%, transparent 100%)',
+// The light passes: plain gradients, positions in the image box. Wide, flat ellipses read as
+// streaks of liquid light once they rotate or drift (round blobs read as spots).
+const SWIRL =
+  'radial-gradient(24% 13% at 35% 38%, rgba(120,95,255,0.85), transparent 70%), ' +
+  'radial-gradient(22% 11% at 63% 45%, rgba(70,110,255,0.8), transparent 70%), ' +
+  'radial-gradient(18% 8% at 50% 66%, rgba(150,110,255,0.75), transparent 70%), ' +
+  'radial-gradient(20% 9% at 55% 28%, rgba(175,160,255,0.7), transparent 70%)'
+const DRIFT =
+  'radial-gradient(16% 4.5% at 28% 30%, rgba(205,215,255,0.8), transparent 70%), ' +
+  'radial-gradient(18% 5% at 70% 58%, rgba(100,140,255,0.8), transparent 70%), ' +
+  'radial-gradient(14% 4% at 46% 78%, rgba(190,165,255,0.75), transparent 70%), ' +
+  'radial-gradient(16% 4% at 82% 22%, rgba(150,180,255,0.7), transparent 70%)'
+const GLINT =
+  'radial-gradient(14% 3% at 42% 33%, rgba(255,255,255,0.75), transparent 70%), ' +
+  'radial-gradient(12% 2.5% at 58% 48%, rgba(235,235,255,0.65), transparent 70%), ' +
+  'radial-gradient(10% 2% at 36% 50%, rgba(220,225,255,0.6), transparent 70%)'
+
+// Where the ripple may show: the plasma fold crest above the ring, and the folds below it. Checked
+// against the image to be 0 over the ring's front arc and outside the rim.
+const WAVE_MASK: CSSProperties = {
+  maskImage:
+    'radial-gradient(25% 5% at 49% 48%, #000 35%, transparent 100%), ' +
+    'radial-gradient(15% 4.2% at 50% 68.5%, #000 30%, transparent 100%)',
 }
 
-const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// One wavelength of a soft sine line (a blurred violet stroke with a faint white core), drawn over
+// three periods and clipped to the middle one so the blur is whole at the tile edges: it repeats
+// sideways without seams.
+const WAVE_PATH = 'M-100 10C-87.5 2-62.5 2-50 10S-12.5 18 0 10S37.5 2 50 10S87.5 18 100 10S137.5 2 150 10S187.5 18 200 10'
+const WAVE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20" preserveAspectRatio="none">' +
+  '<defs>' +
+  '<filter id="s" filterUnits="userSpaceOnUse" x="-120" y="-10" width="340" height="40"><feGaussianBlur stdDeviation="1.8"/></filter>' +
+  '<filter id="c" filterUnits="userSpaceOnUse" x="-120" y="-10" width="340" height="40"><feGaussianBlur stdDeviation="0.6"/></filter>' +
+  '</defs>' +
+  `<path d="${WAVE_PATH}" fill="none" stroke="rgb(140,130,255)" stroke-width="4" filter="url(#s)"/>` +
+  `<path d="${WAVE_PATH}" fill="none" stroke="rgb(225,225,255)" stroke-width="1" opacity="0.6" filter="url(#c)"/>` +
+  '</svg>'
+const WAVE = `url("data:image/svg+xml,${encodeURIComponent(WAVE_SVG)}")`
 
-/**
- * Drives the interior currents filter: the noise field morphs (baseFrequency), flows (feOffset) and
- * swells (scale). ~30fps, paused while the hero is off screen.
- */
-function useIdleCurrents(section: RefObject<HTMLElement | null>) {
-  const turbulence = useRef<SVGFETurbulenceElement>(null)
-  const offset = useRef<SVGFEOffsetElement>(null)
-  const displacement = useRef<SVGFEDisplacementMapElement>(null)
-
-  useEffect(() => {
-    const el = section.current
-    if (!el || REDUCED) return
-
-    let frame = 0
-    let last = 0
-    const start = performance.now()
-
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick)
-      if (now - last < 33) return
-      last = now
-      const t = (now - start) / 1000
-      const fx = 0.0055 + 0.0025 * Math.sin(t * 0.55)
-      const fy = 0.0085 + 0.003 * Math.cos(t * 0.43)
-      turbulence.current?.setAttribute('baseFrequency', `${fx.toFixed(5)} ${fy.toFixed(5)}`)
-      offset.current?.setAttribute('dx', (40 * Math.sin(t * 0.35)).toFixed(1))
-      offset.current?.setAttribute('dy', (30 * Math.cos(t * 0.28)).toFixed(1))
-      const scale = 26 + 10 * Math.sin(t * 0.9)
-      displacement.current?.setAttribute('scale', scale.toFixed(2))
-    }
-
-    const io = new IntersectionObserver(([entry]) => {
-      cancelAnimationFrame(frame)
-      frame = entry.isIntersecting ? requestAnimationFrame(tick) : 0
-    })
-    io.observe(el)
-
-    return () => {
-      io.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [section])
-
-  return { turbulence, offset, displacement }
-}
+// Test aid: open the page with ?planet-debug to run the idle motion 5x faster and outline the masks.
+const PLANET_DEBUG = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('planet-debug')
 
 const layer = 'pointer-events-none absolute inset-0'
 
 export default function Intro() {
-  const ref = useRef<HTMLElement>(null)
-  const {
-    turbulence: currentTurbulence,
-    offset: currentOffset,
-    displacement: currentDisplacement,
-  } = useIdleCurrents(ref)
-
   return (
     <section
-      ref={ref}
       aria-label="Bilzy"
       className="relative isolate h-dvh min-h-[600px] w-full overflow-hidden bg-black text-white"
     >
@@ -119,12 +109,6 @@ export default function Intro() {
           <feComposite in2="ring" operator="in" />
         </filter>
 
-        {/* Idle interior currents; baseFrequency and scale are animated by useIdleCurrents. */}
-        <filter id="planet-current" x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
-          <feTurbulence ref={currentTurbulence} type="fractalNoise" baseFrequency="0.0055 0.0085" numOctaves={1} seed={3} result="raw" />
-          <feOffset ref={currentOffset} in="raw" dx="0" dy="0" result="noise" />
-          <feDisplacementMap ref={currentDisplacement} in="SourceGraphic" in2="noise" scale="26" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
       </svg>
 
       {/* 1 — Backdrop logo, upper right (fixed): the same Bilzy mark as the foreground, a faint fill
@@ -160,21 +144,45 @@ export default function Intro() {
                 height={1402}
                 className="h-auto w-[150vw] max-w-none object-contain sm:w-[min(74vw,130dvh)]"
               />
-              {/* Idle: drifting interior currents with a breathing glow */}
-              <div className="pointer-events-none absolute inset-0 motion-safe:animate-planet-glow motion-reduce:hidden">
-                <img
-                  src="/bilzy_h.png"
-                  alt=""
-                  width={1122}
-                  height={1402}
-                  style={CURRENTS_MASK}
-                  className="h-full w-full [filter:url(#planet-current)]"
+              {/* Idle: fluid light flowing inside the sphere (gradients only; the image is untouched) */}
+              <div
+                className="pointer-events-none absolute inset-0 mix-blend-screen motion-reduce:hidden"
+                style={{ ...FLOW_MASK, ...(PLANET_DEBUG && ({ '--flow-speed': 0.2 } as CSSProperties)) }}
+              >
+                <div
+                  className="absolute inset-0 origin-[49%_45%] mix-blend-screen motion-safe:animate-flow-swirl"
+                  style={{ backgroundImage: SWIRL }}
+                />
+                <div
+                  className="absolute inset-0 bg-size-[200%_200%] mix-blend-screen motion-safe:animate-flow-drift"
+                  style={{ backgroundImage: DRIFT }}
+                />
+                <div
+                  className="absolute inset-0 origin-[49%_40%] mix-blend-screen motion-safe:animate-flow-glint"
+                  style={{ backgroundImage: GLINT }}
                 />
               </div>
-              {/* Idle: soft sheen drifting across the sphere */}
-              <div className="pointer-events-none absolute inset-0 mix-blend-screen motion-reduce:hidden" style={SHEEN_CLIP}>
-                <div className="absolute inset-0 bg-[radial-gradient(18%_14%_at_40%_34%,rgba(190,180,255,0.32),transparent_70%),radial-gradient(22%_16%_at_60%_62%,rgba(120,110,255,0.18),transparent_75%)] motion-safe:animate-planet-sheen" />
+              {/* Idle: calm ripple swaying along the plasma folds (a drawn line; the image is untouched) */}
+              <div
+                className="pointer-events-none absolute inset-0 mix-blend-screen motion-reduce:hidden"
+                style={{ ...WAVE_MASK, ...(PLANET_DEBUG && ({ '--flow-speed': 0.2 } as CSSProperties)) }}
+              >
+                <div
+                  className="absolute inset-0 bg-repeat-x bg-size-[24%_5%] opacity-80 motion-safe:animate-wave-upper"
+                  style={{ backgroundImage: WAVE, backgroundPosition: '0% 48%' }}
+                />
+                <div
+                  className="absolute inset-0 bg-repeat-x bg-size-[18%_4%] opacity-70 motion-safe:animate-wave-lower"
+                  style={{ backgroundImage: WAVE, backgroundPosition: '0% 68.5%' }}
+                />
               </div>
+              {PLANET_DEBUG && (
+                <>
+                  <div className="pointer-events-none absolute top-[43%] left-[24%] h-[10%] w-[50%] rounded-[50%] border-2 border-dashed border-[#F8E067]" />
+                  <div className="pointer-events-none absolute top-[24.5%] left-[20%] h-[31%] w-[58%] rounded-[50%] border-2 border-dashed border-[#67F874]" />
+                  <div className="pointer-events-none absolute top-[64%] left-[34.5%] h-[9%] w-[31%] rounded-[50%] border-2 border-dashed border-[#67F874]" />
+                </>
+              )}
             </div>
           </div>
         </div>
