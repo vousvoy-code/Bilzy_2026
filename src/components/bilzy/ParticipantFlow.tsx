@@ -79,13 +79,13 @@ const SCREENS: {
   },
   {
     id: 'adjust',
-    src: '/amount-adjust.png',
-    h: 1224,
+    src: '/bilzy_ed.png',
+    h: 1144,
     alt: '금액 조정하기: 1차 영수증 내역, 기본 1/N 금액, AI가 영수증에서 찾은 항목',
     title: 'Adjust My Amount',
     copy: '안 먹은 메뉴를 고르면 그만큼 내 금액에서 빠져요',
     hint: '안 먹은 메뉴를 고른 뒤 ‘2차로 넘어가기’를 눌러 보세요',
-    hotspots: [{ label: '2차로 넘어가기', x: 26, y: 1132, w: 338, h: 55, radius: '4cqw', act: 'next', primary: true }],
+    hotspots: [{ label: '2차로 넘어가기', x: 26, y: 1052, w: 338, h: 55, radius: '4cqw', act: 'next', primary: true }],
   },
   {
     id: 'calc',
@@ -152,14 +152,14 @@ const ROUNDS_AFTER = '/room-list-after.png'
 // Menu chips on the amount screen, from the 1차 receipt. A chip takes my 1/N of that item off my
 // amount (냉면 45,000 / 6 = 7,500), matching the deductions on the result screen.
 const MENU = [
-  { name: '삼겹살', qty: 8, amount: 160000, x: 23, y: 919, w: 77 },
-  { name: '냉면', qty: 5, amount: 45000, x: 116, y: 919, w: 65 },
-  { name: '공기밥', qty: 6, amount: 6000, x: 197, y: 919, w: 77 },
-  { name: '계란찜', qty: 2, amount: 12000, x: 290, y: 919, w: 77 },
-  { name: '된장찌개', qty: 2, amount: 12000, x: 23, y: 976, w: 89 },
-  { name: '사이다', qty: 3, amount: 9000, x: 128, y: 976, w: 77 },
-  { name: '소주', qty: 5, amount: 30000, x: 221, y: 976, w: 65 },
-  { name: '맥주', qty: 6, amount: 36000, x: 302, y: 976, w: 65 },
+  { name: '삼겹살', qty: 8, amount: 160000, x: 23, y: 839, w: 77 },
+  { name: '냉면', qty: 5, amount: 45000, x: 116, y: 839, w: 65 },
+  { name: '공기밥', qty: 6, amount: 6000, x: 197, y: 839, w: 77 },
+  { name: '계란찜', qty: 2, amount: 12000, x: 290, y: 839, w: 77 },
+  { name: '된장찌개', qty: 2, amount: 12000, x: 23, y: 896, w: 89 },
+  { name: '사이다', qty: 3, amount: 9000, x: 128, y: 896, w: 77 },
+  { name: '소주', qty: 5, amount: 30000, x: 221, y: 896, w: 65 },
+  { name: '맥주', qty: 6, amount: 36000, x: 302, y: 896, w: 65 },
 ].map((m) => ({ ...m, off: Math.round(m.amount / PEOPLE / 10) * 10 }))
 
 // Member wait: everyone after me drops in one at a time, then the room opens.
@@ -709,7 +709,7 @@ export default function ParticipantFlow() {
                                 <div
                                   aria-hidden="true"
                                   className="absolute flex items-center justify-between"
-                                  style={{ ...box(44, 768, 301, 38, s.h), backgroundColor: '#28236C' }}
+                                  style={{ ...box(44, 688, 301, 38, s.h), backgroundColor: '#28236C' }}
                                 >
                                   <span key={mine} className="flex items-baseline gap-[1.6cqw] pl-[0.8cqw]" style={{ animation: `fade-up 0.4s ${EASE} both` }}>
                                     <span className="text-[7.6cqw] leading-none font-semibold tabular-nums">{mine.toLocaleString('ko-KR')}</span>
